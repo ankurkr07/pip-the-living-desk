@@ -8,6 +8,7 @@
 import { callClaude, hasKey } from '../api.js';
 import { memory } from '../memory.js';
 import { DEMO_OBJECTS, DEMO_GOAL_ORDER, DEMO_PIP_SAYS, DEMO_NARRATION } from '../demo-data.js';
+import { personaFor, powerupFor, iou } from './vision.js';
 
 const SYSTEM = 'You are the live game director of PIP, an AR game where a tiny creature lives on a webcam feed. Ignore faces and bodies except hands. Identify up to 6 real objects; keep the same id for objects seen before. For each: box [x1,y1,x2,y2] in 0-1000 unmirrored image coords, label, name (funny in-world title), role platform|bouncy|lava|ice chosen logically and funnily, mood, quip (under 12 words, specific to what you see). Choose goal_id if the goal was reached or is missing. If an object is HELD UP close to the camera and is not already a power-up, invent one: {source_label, name (epic and funny), effect from: sword|jetpack|shield|boomerang|magnet|giant|tiny|freeze|fireball|teleport|balloon|rocket_boots|wildcard, color, duration_s 8-20, shout under 8 words}. Use wildcard ONLY when the object suggests a mechanic none of the others capture, and then add wildcard_idea: one sentence describing the new mechanic. Write pip_says: one line under 14 words reacting to something SPECIFIC visible right now, as a brave but anxious tiny creature. Optional narrator line. Return ONLY JSON {objects, goal_id, powerup, pip_says, narrator}.';
 
@@ -34,9 +35,12 @@ function sanitizeBox(b) {
 }
 
 export class Director {
-  /** mode: 'claude' | 'demo' | 'off' */
-  constructor({ camera, mode }) {
+  /** mode: 'claude' | 'local' (on-device detector, no key) | 'demo' | 'off' */
+  constructor({ camera, mode, spotter }) {
     this.camera = camera;
+    this.spotter = spotter;
+    this.localSayT = 10;
+    this.localN = 0;
     this.mode = mode;
     this.objects = new Map();
     this.goalId = null;
@@ -56,7 +60,7 @@ export class Director {
   /** Call after wiring callbacks so new-object hooks (memory, diary, greetings) fire. */
   start() { if (this.mode === 'demo' && !this.objects.size) this._loadDemo(); }
 
-  get active() { return this.mode === 'demo' || (this.mode === 'claude' && hasKey()); }
+  get active() { return this.mode === 'demo' || this.mode === 'local' || (this.mode === 'claude' && hasKey()); }
 
   _loadDemo() {
     for (const o of DEMO_OBJECTS) this._upsert({ ...o }, 0);
@@ -84,6 +88,7 @@ export class Director {
     o.role = ROLES.includes(src.role) ? src.role : (o.role || 'platform');
     o.mood = moodEmoji(src.mood);
     if (src.quip) o.quip = String(src.quip).slice(0, 90);
+    if (src.personality) o.personality = src.personality;
     o.seen = t; o.missing = 0; o.fading = false;
     if (isNew) {
       o.greeting = memory.greeting(o.label); // must be read before meet() marks this session
@@ -151,6 +156,7 @@ export class Director {
     for (const [id, o] of this.objects) if (o.fading && o.alpha <= 0.01) this.objects.delete(id);
 
     if (this.mode === 'demo') { this._demoTick(dt, t, ctx); return; }
+    if (this.mode === 'local') { this._localTick(dt, t); return; }
     if (this.mode !== 'claude' || !hasKey()) return;
     this.timer -= dt;
     if (this.timer <= 0 && !this.inFlight && this.camera.ready) {
@@ -170,6 +176,47 @@ export class Director {
       this.demoNarrT = 24 + Math.random() * 10;
       this.onNarrate?.(DEMO_NARRATION[Math.floor(Math.random() * DEMO_NARRATION.length)]);
     }
+  }
+
+  /** No-key mode: on-device detector + persona table. */
+  _localTick(dt, t) {
+    this.timer -= dt;
+    this.localSayT -= dt;
+    if (this.localSayT <= 0 && this.objects.size) {
+      this.localSayT = 11 + Math.random() * 6;
+      const objs = [...this.objects.values()];
+      const o = objs[Math.floor(Math.random() * objs.length)];
+      const lines = [`Is that ${o.name}? It is staring at me.`, `${o.name} looks… suspicious.`, `I bet I could climb ${o.name}.`, `Hello, ${o.label}! Please do not eat me.`];
+      this.onPipSays?.(lines[Math.floor(Math.random() * lines.length)]);
+    }
+    if (this.timer > 0 || !this.spotter || this.spotter.status !== 'ready' || this.camera.source !== 'camera' || !this.camera.ready) return;
+    this.timer = 1.6;
+    const dets = this.spotter.detect(this.camera.video, this.camera.width, this.camera.height).sort((a, b) => b.score - a.score);
+    const used = new Set();
+    for (const d of dets) {
+      let best = null, bs = 0;
+      for (const o of this.objects.values()) {
+        if (used.has(o.id) || o.fading) continue;
+        // Same label is a strong hint it's the same thing (e.g. a mug lifted toward the camera).
+        const s = iou(o.img, d.box) + (o.label === d.label ? 0.5 : 0);
+        if (s > bs) { bs = s; best = o; }
+      }
+      let id;
+      if (best && bs > 0.4) id = best.id;
+      else if (this.objects.size - used.size >= 6) continue;
+      else id = `${d.label.replace(/\W+/g, '')}${++this.localN}`;
+      used.add(id);
+      const p = personaFor(d.label);
+      const o = this._upsert({ id, label: d.label, name: p.name, role: p.role, mood: p.mood, quip: p.quip, personality: p.personality, box: d.box }, t);
+      // Held up close to the camera → it grants its power-up (once per label).
+      const area = (d.box[2] - d.box[0]) * (d.box[3] - d.box[1]);
+      if (o && area > 110000 && !this.givenPowerups.has(d.label)) {
+        this.givenPowerups.add(d.label);
+        this.onPowerup?.(powerupFor(d.label), o);
+      }
+    }
+    for (const o of this.objects.values()) if (!used.has(o.id)) { o.missing++; if (o.missing >= 5) o.fading = true; }
+    if (!this.goalObject || this.goalObject.fading) this.pickLocalGoal(this.goalId);
   }
 
   async _request(t, ctx) {
@@ -253,7 +300,7 @@ export class Director {
   /** Snapshot of the known objects for the architect (identities carry over). */
   snapshot() {
     return [...this.objects.values()].filter(o => !o.fading).map(o => ({
-      id: o.id, label: o.label, name: o.name, role: o.role, mood: o.mood, quip: o.quip, box: o.img,
+      id: o.id, label: o.label, name: o.name, role: o.role, mood: o.mood, quip: o.quip, box: o.img, personality: o.personality,
     }));
   }
 }

@@ -67,8 +67,8 @@ export class LiveAct {
     this.gremlins.enabled = !this.ending;
 
     // Director: Claude when a key is present, scripted in demo, otherwise off (stars only).
-    const mode = this.ending ? 'off' : g.demo ? 'demo' : hasKey() && g.cameraMode ? 'claude' : 'off';
-    this.director = new Director({ camera: g.camera, mode });
+    const mode = this.ending ? 'off' : g.demo ? 'demo' : g.cameraMode ? (hasKey() ? 'claude' : 'local') : 'off';
+    this.director = new Director({ camera: g.camera, mode, spotter: g.spotter });
     this._wireDirector();
     this.director.start();
 
@@ -77,7 +77,7 @@ export class LiveAct {
     g.ui.setHearts(this.hearts, CONFIG.HEARTS);
     g.ui.setPowerup(null);
     g.ui.setGoal('…');
-    g.ui.setLive(mode === 'claude' ? 'watching' : 'idle', mode === 'claude' ? 'director ready' : mode === 'demo' ? 'demo director' : 'director asleep (no key)');
+    g.ui.setLive(mode === 'claude' || mode === 'local' ? 'watching' : 'idle', mode === 'claude' ? 'director ready' : mode === 'demo' ? 'demo director' : mode === 'local' ? 'on-device vision (no key)' : 'director asleep');
     g.ui.pipAnchor = () => ({ x: this.body.x, y: this.body.y - (this.hiding ? 1.4 : 2.05) * this.u * this.body.sizeMul - (this.body.parachute ? 2.4 * this.u : 0) });
     g.runtime.setAdapter(this._adapter());
     g.runtime.onEnd = pu => { this.brain.heroic = false; g.ui.setPowerup(null); this.brain.say(`${pu.name} wore off!`, { cooldown: 1 }); };
@@ -422,7 +422,7 @@ export class LiveAct {
       g.ui.setGoal('…');
       g.ui.narrate(this.starCount === 1 ? `Pip claims "${gl.name}". He will tell his grandchildren.` : `"${gl.name}" acquired. +${CONFIG.GOAL_POINTS}.`);
       // No director: every second star grants a scripted power-up so the game always progresses.
-      if (!this.director.active && this.starCount % 2 === 0) {
+      if ((!this.director.active || this.director.objects.size === 0) && this.starCount % 2 === 0) {
         const pu = STAR_POWERUPS[(this.starCount / 2 - 1) % STAR_POWERUPS.length];
         setTimeout(() => this.summon(pu, null), 600);
       }

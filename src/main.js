@@ -18,6 +18,7 @@ import { Voice } from './voice.js';
 import { hasKey, onApiActivity } from './api.js';
 import { DEMO_WORLD } from './demo-data.js';
 import { Diary } from './diary.js';
+import { ObjectSpotter } from './live/vision.js';
 
 export const MODES = Object.freeze({ MENU: 'MENU', LIVE: 'LIVE', SHRINKING: 'SHRINKING', DUNGEON: 'DUNGEON', UNSHRINKING: 'UNSHRINKING', WIN: 'WIN' });
 const $ = id => document.getElementById(id);
@@ -43,6 +44,7 @@ const g = {
 };
 g.hands = new HandTracker(camera);
 g.diary = new Diary(audio);
+g.spotter = new ObjectSpotter();
 scene.add(g.pip.root);
 const live = new LiveAct(g);
 const dungeon = new DungeonAct(g);
@@ -96,6 +98,7 @@ async function start(kind) {
       await camera.start(camSelect.value);
       await g.hands.init();
       if (g.hands.status !== 'ready') throw new Error('hand tracking failed');
+      if (!hasKey()) { g.ui.menuStatus('Loading on-device object vision…'); await Promise.race([g.spotter.init(), new Promise(r => setTimeout(r, 15000))]); }
       populateCameras();
     } catch (e) {
       console.warn('[camera]', e.message);
@@ -142,7 +145,8 @@ g.onShrink = () => {
 };
 
 function buildWorld(known, remix = false) {
-  const fallback = () => (g.demo || known.length < 2 ? normalizeWorld(JSON.parse(JSON.stringify(DEMO_WORLD))) : synthesizeWorld(known));
+  // No key: build the dungeon from the real objects the on-device detector found (demo world if none).
+  const fallback = () => (g.demo ? normalizeWorld(JSON.parse(JSON.stringify(DEMO_WORLD))) : synthesizeWorld(known));
   let p;
   if (remix && worldData) p = hasKey() && !g.demo ? runArchitect({ frame: null, currentWorld: worldData, instruction: 'REMIX: same table and same object positions, but wildly different personalities, names, behaviors, quests, boss attacks and title.' }).catch(() => remixWorld(worldData)) : Promise.resolve(remixWorld(worldData));
   else if (g.demo || !hasKey() || camera.source !== 'camera') p = Promise.resolve(fallback());

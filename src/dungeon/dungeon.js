@@ -8,7 +8,8 @@ import { QuestManager } from './quests.js';
 import { Boss } from './boss.js';
 import { RealitySync } from './sync.js';
 import { DungeonMaster } from '../dm.js';
-import { runArchitect } from './architect.js';
+import { runArchitect, synthObject } from './architect.js';
+import { personaFor, iou } from '../live/vision.js';
 import { hasKey } from '../api.js';
 import { memory } from '../memory.js';
 import { DEMO_SYNC_CHANGE } from '../demo-data.js';
@@ -538,7 +539,29 @@ export class DungeonAct {
         frame = g.camera.captureCanvas(1280);
       } catch (e) { g.ui.toast('Reality Sync failed — the desk stays as it was.', 3); }
       g.ui.setLive('watching', 'dungeon master ready');
-    } else { g.ui.toast('Reality Sync needs a Claude key to read your real desk (demo desk: press Y).', 4); return; }
+    } else if (g.camera.source === 'camera' && g.spotter?.status === 'ready') {
+      // No key: re-scan with the on-device detector and diff against the current world.
+      const dets = g.spotter.detect(g.camera.video, g.camera.width, g.camera.height);
+      frame = g.camera.captureCanvas(1280);
+      next = JSON.parse(JSON.stringify(this.data));
+      const keep = new Set([next.boss.object_id, next.treasure_id, 'crumb', 'eraser']);
+      const matched = new Set();
+      let n = 0;
+      for (const d of dets.slice(0, 8)) {
+        let best = null, bs = 0;
+        for (const o of next.objects) {
+          if (matched.has(o.id)) continue;
+          const s = iou(o.image_box, d.box) + (o.label === d.label ? 0.6 : 0);
+          if (s > bs) { bs = s; best = o; }
+        }
+        const p = personaFor(d.label);
+        const isMatch = best && bs > 0.5;
+        const fresh = synthObject({ id: isMatch ? best.id : `${d.label.replace(/\W+/g, '')}s${Date.now() % 10000}${n++}`, label: d.label, name: p.name, mood: p.mood, role: p.role, quip: p.quip, personality: p.personality, box: d.box }, n);
+        if (isMatch) { matched.add(best.id); best.image_box = d.box; best.floor = { ...best.floor, x: fresh.floor.x, z: fresh.floor.z }; }
+        else if (next.objects.length < 10) { next.objects.push({ ...fresh, shape: fresh.shape, behavior: fresh.behavior, params: fresh.params, voice: fresh.voice, quips: fresh.quips, secret: 'I just got here.', height_cm: fresh.height_cm }); matched.add(fresh.id); }
+      }
+      next.objects = next.objects.filter(o => matched.has(o.id) || keep.has(o.id));
+    } else { g.ui.toast('Reality Sync works with the real camera or the demo desk (press Y).', 4); return; }
     if (!next || this.phase !== 'play') return;
     this.applySync(next, frame);
   }

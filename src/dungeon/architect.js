@@ -161,14 +161,33 @@ function separate(objects) {
 
 /** Offline: build a world from the AR director's objects (identities carry over). */
 export function synthesizeWorld(known) {
-  if (!known || known.length < 2) return normalizeWorld(JSON.parse(JSON.stringify(DEMO_WORLD)));
+  if (!known || known.length < 1) return normalizeWorld(JSON.parse(JSON.stringify(DEMO_WORLD)));
   const roleToBehavior = { platform: 'solid', bouncy: 'bouncy', lava: 'hazard', ice: 'slippery' };
   const extras = ['cannon', 'conveyor', 'teleporter', 'floaty', 'crumble', 'sticky'];
-  const objects = known.slice(0, 8).map((k, i) => {
+  const objects = known.slice(0, 8).map((k, i) => synthObject(k, i));
+  // A lone real object still gets a world: add a couple of humble desk props.
+  if (objects.length < 3) {
+    const extra = [
+      { id: 'crumb', label: 'crumb', name: 'Gerald the Crumb', mood: '🥐', role: 'bouncy', quip: 'I fell off a croissant in 2019.', box: [120, 760, 220, 820] },
+      { id: 'eraser', label: 'eraser', name: 'Erasmus the Eraser', mood: '😶', role: 'platform', quip: 'I erase things. Even myself.', box: [780, 720, 900, 800] },
+    ];
+    for (const e of extra.slice(0, 3 - objects.length)) objects.push(synthObject(e, objects.length));
+  }
+  return normalizeWorld({
+    title: 'THE DESK THAT CAME ALIVE', intro: 'The shrink ray hums. Your very own desk unfolds into a kingdom of giants.',
+    table_width_cm: 90, objects, quests: [],
+  });
+}
+
+/** One real (detected) object → architect-shaped object. */
+export function synthObject(k, i) {
+  const roleToBehavior = { platform: 'solid', bouncy: 'bouncy', lava: 'hazard', ice: 'slippery' };
+  const extras = ['cannon', 'conveyor', 'teleporter', 'floaty', 'crumble', 'sticky'];
+  {
     const b = k.box;
     const w = Math.max(60, (b[2] - b[0]) * 0.9), h = b[3] - b[1];
     return {
-      id: k.id, label: k.label, name: k.name, personality: `${k.name}, who once said: "${k.quip || '...'}"`, mood: k.mood,
+      id: k.id, label: k.label, name: k.name, personality: k.personality || `${k.name}, who once said: "${k.quip || '...'}"`, mood: k.mood,
       image_box: b,
       floor: { x: (b[0] + b[2]) / 2, z: clamp(150 + ((b[3] - 350) / 650) * 750, 120, 880), w, d: w * 0.8, rotation_deg: (i * 37) % 30 - 15 },
       height_cm: clamp(h / 1000 * 40, 0.5, 14),
@@ -178,11 +197,7 @@ export function synthesizeWorld(known) {
       voice: { pitch: 0.6 + (i * 0.23) % 1.2, rate: 0.85 + (i * 0.11) % 0.4 },
       quips: [k.quip || 'Hello.', 'You again!', 'Welcome to my corner of the desk.'],
     };
-  });
-  return normalizeWorld({
-    title: 'THE DESK THAT CAME ALIVE', intro: 'The shrink ray hums. Your very own desk unfolds into a kingdom of giants.',
-    table_width_cm: 90, objects, quests: [],
-  });
+  }
 }
 
 /** Offline REMIX: same table, wildly different personalities and behaviours. */
