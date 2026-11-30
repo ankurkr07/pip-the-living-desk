@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PIP: The Living Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles-game.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- Layered stage: video/fake desk (mirrored) → 2D overlay → Three.js → bubbles -->
+  <div id="stage">
+    <div id="fallback-bg"></div>
+    <video id="video" playsinline muted></video>
+    <canvas id="fake-video"></canvas>
+    <canvas id="overlay"></canvas>
+    <canvas id="three"></canvas>
+    <div id="labels"></div>
+    <div id="tiltshift" class="hidden"></div>
+    <div id="bubbles"></div>
+    <div id="summon-layer"></div>
+    <div id="vignette"></div>
+    <div id="flash"></div>
+  </div>
+
+  <!-- In-game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="score-box"><span class="label">SCORE</span><span id="score">0</span></div>
+      <div id="hearts"></div>
+      <div id="coins" class="hidden">🪙 <span>0</span></div>
+    </div>
+    <div class="hud-center">
+      <div id="goal-label"><span class="goal-star">★</span><span id="goal-name">—</span></div>
+      <div id="boss-bar" class="hidden"><div class="boss-title"></div><div class="boss-track"><div class="boss-fill"></div></div></div>
+    </div>
+    <div class="hud-right">
+      <div id="live-dot" class="idle" title="Director"><span class="dot"></span><span class="txt">LIVE</span><span class="sub">director asleep</span></div>
+      <div id="powerup-slot" class="empty"><span class="pu-name">no power-up</span><span class="pu-timer"></span></div>
+      <button id="mute-btn" title="Mute (M)">🔊</button>
+    </div>
+    <div id="quests" class="hidden"><div class="q-title">QUESTS</div><ul></ul></div>
+    <div id="ticker"><span class="ticker-tag">NARRATOR</span><span id="ticker-text"></span></div>
+    <div id="collection"></div>
+    <div id="inventory" class="hidden"></div>
+    <div id="reality" class="hidden">
+      <video id="reality-video" playsinline muted></video>
+      <canvas id="reality-canvas"></canvas>
+      <div class="reality-label"><span class="dot"></span>LIVE REALITY</div>
+      <div class="reality-motion"><div></div></div>
+    </div>
+    <div id="debug-info" class="hidden"></div>
+    <div id="hint-keys">D debug · M mute · ←→ + Space override · S shrink</div>
+  </div>
+
+  <div id="caption" class="hidden"></div>
+  <div id="title-card" class="hidden"><h2></h2><p></p></div>
+  <div id="loading" class="hidden"><div class="spinner"></div><span></span></div>
+  <div id="skip-hint" class="hidden">Space / click to skip</div>
+
+  <div id="talk-box" class="hidden">
+    <div class="talk-who"></div>
+    <input id="talk-input" type="text" maxlength="200" autocomplete="off" spellcheck="false">
+    <div class="talk-hint">Enter to say it · Esc to cancel</div>
+  </div>
+
+  <!-- Main menu -->
+  <div id="menu">
+    <div class="menu-card">
+      <div class="menu-kicker">a tiny creature lives in your webcam</div>
+      <h1>PIP<span>THE LIVING DESK</span></h1>
+      <p class="tag">Your hands are his world. Your desk comes alive. Then you shrink him into it.</p>
+      <label class="field">
+        <span>Camera</span>
+        <select id="cam-select"><option value="">Default camera</option></select>
+      </label>
+      <label class="field">
+        <span>Claude API key <em>(optional · powers the director, architect, voices & Dungeon Master)</em></span>
+        <input id="api-key" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="btns">
+        <button id="start-btn" class="primary">START WITH CAMERA</button>
+        <button id="demo-btn">Demo desk</button>
+        <button id="mouse-btn">Mouse only</button>
+      </div>
+      <div id="menu-status">Waking up the hand magic…</div>
+      <details class="howto">
+        <summary>How to play</summary>
+        <ul>
+          <li><b>Act 1 — LIVE:</b> Pip walks toward the golden goal by himself. Your <b>hand</b> is a platform: bridge gaps, lift him, tilt to slide.</li>
+          <li><b>Pinch</b> near Pip to grab, release to throw. <b>Fist</b> near Pip: he hides. The screen bottom is <b>The Void</b>.</li>
+          <li>Real objects get googly eyes and roles. <b>Hold an object up</b> to the camera to summon a power-up.</li>
+          <li>After 3 power-ups (or <b>S</b>), a shrink portal opens. Get Pip into it.</li>
+          <li><b>Act 3 — DUNGEON:</b> WASD move, Space jump (double), Shift dash, E interact, <b>hold T</b> to talk, 1-6 power-ups, R respawn, Y reality sync, drag to orbit, scroll to zoom.</li>
+          <li>Demo desk needs no camera or key. <b>D+M</b> on this menu also starts it.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+  <div id="gameover" class="hidden">
+    <div class="go-card">
+      <h2>PIP NEEDS A LIE-DOWN</h2>
+      <p>Final score <b id="go-score">0</b></p>
+      <p class="go-sub">Restarting in a moment…</p>
+    </div>
+  </div>
+
+  <div id="stats" class="hidden">
+    <div class="stats-card">
+      <div class="menu-kicker">the legend is complete</div>
+      <h2 id="stats-title">VICTORY</h2>
+      <div id="stats-body"></div>
+      <div class="btns">
+        <button id="again-btn" class="primary">PLAY AGAIN</button>
+        <button id="remix-btn">REMIX</button>
+        <button id="postcard-btn">SAVE POSTCARD</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
