@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 export const PHYS = {
   GRAVITY: 30, SPEED: 6.2, JUMP: 12.5, DOUBLE_JUMP: 10.5, COYOTE: 0.12, BUFFER: 0.14,
-  DASH_SPEED: 16, DASH_TIME: 0.18, DASH_CD: 0.7, STEP: 0.45, RADIUS: 0.35, ABYSS_Y: -12,
+  DASH_SPEED: 16, DASH_TIME: 0.18, DASH_CD: 0.7, STEP: 0.7, RADIUS: 0.35, ABYSS_Y: -12,
 };
 
 export class Controller3D {

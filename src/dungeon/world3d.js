@@ -148,7 +148,7 @@ export class World3D {
   blockedAt(x, z, r, y) {
     for (const o of this.objects.values()) {
       if (!o.active) continue;
-      if (o.top > y + 0.45 && o.yOffset < y + 1.4 && o.contains(x, z, r)) return o;
+      if (o.top > y + 0.7 && o.yOffset < y + 1.4 && o.contains(x, z, r)) return o;
     }
     return null;
   }
@@ -158,7 +158,8 @@ export class World3D {
     for (let i = 0; i < 80; i++) {
       const a = i * 2.4, rr = i * 0.25;
       const px = Math.max(-HALF + 1, Math.min(HALF - 1, x + Math.cos(a) * rr)), pz = Math.max(-HALF + 1, Math.min(HALF - 1, z + Math.sin(a) * rr));
-      if (this.surfaceAt(px, pz, 0.6).obj === null) return new THREE.Vector3(px, 0, pz);
+      // Check footprints directly (objects may still be underground during the rise animation).
+      if (![...this.objects.values()].some(o => o.contains(px, pz, 1.2))) return new THREE.Vector3(px, 0, pz);
     }
     return new THREE.Vector3(x, 0, z);
   }

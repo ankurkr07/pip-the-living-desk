@@ -167,7 +167,13 @@ export class DungeonAct {
     g.mouse.dx = g.mouse.dy = g.mouse.wheel = 0;
     const talking = g.ui.talking;
     let fx = 0, fz = 0;
-    if (!talking) { fz = (K.has('KeyW') ? 1 : 0) - (K.has('KeyS') ? 1 : 0); fx = (K.has('KeyD') ? 1 : 0) - (K.has('KeyA') ? 1 : 0); }
+    if (!talking) {
+      fz = (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0) - (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0);
+      fx = (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0);
+      // Q / Z rotate the camera from the keyboard (mouse drag also works)
+      if (K.has('KeyQ')) c.yaw += 2.2 * dt;
+      if (K.has('KeyZ')) c.yaw -= 2.2 * dt;
+    }
     const fwd = { x: -Math.sin(c.yaw), z: -Math.cos(c.yaw) }, right = { x: Math.cos(c.yaw), z: -Math.sin(c.yaw) };
     let mx = fwd.x * fz + right.x * fx, mz = fwd.z * fz + right.z * fx;
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }

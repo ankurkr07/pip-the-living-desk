@@ -44,7 +44,7 @@ export class UI {
     this.el.reality.classList.toggle('hidden', !d);
     this.el.goalLabel.classList.toggle('hidden', d);
     this.el.hintKeys.textContent = d
-      ? 'WASD move · Space jump · Shift dash · E interact · hold T talk · 1-6 power-ups · R respawn · Y sync'
+      ? 'WASD/arrows move · drag or Q/Z camera · Space jump · Shift dash · E interact · hold T talk · 1-6 power-ups · R respawn · Y sync'
       : 'D debug · M mute · ←→ + Space override · S shrink · P diary';
     if (!d) this.setBoss(null);
   }

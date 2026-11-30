@@ -222,9 +222,10 @@ addEventListener('keyup', e => {
   if (e.code === 'ArrowRight') g.keys.right = false;
 });
 addEventListener('blur', () => { g.keysDown.clear(); held.clear(); g.keys.left = g.keys.right = false; });
-addEventListener('pointerdown', e => { if (e.target.closest('button,input,select,#stats,#menu,#diary')) return; g.mouse.down = true; if (g.mode === MODES.SHRINKING) dungeon.skip(); });
+addEventListener('pointerdown', e => { if (e.target?.closest?.('button,input,select,#stats,#menu,#diary')) return; g.mouse.down = true; if (g.mode === MODES.SHRINKING) dungeon.skip(); });
 addEventListener('pointerup', () => { g.mouse.down = false; });
-addEventListener('pointermove', e => { if (g.mouse.down && dungeon.phase === 'play') { g.mouse.dx += e.movementX; g.mouse.dy += e.movementY; } });
+addEventListener('pointermove', e => { if (g.mouse.down && dungeon.phase === 'play') { g.mouse.dx += e.movementX || 0; g.mouse.dy += e.movementY || 0; } });
+addEventListener('contextmenu', e => { if (g.mode === MODES.DUNGEON) e.preventDefault(); });
 addEventListener('wheel', e => { g.mouse.wheel += e.deltaY; }, { passive: true });
 
 // ---------- Main loop (never awaits) ----------
