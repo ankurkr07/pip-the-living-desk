@@ -70,6 +70,7 @@ export class LiveAct {
     const mode = this.ending ? 'off' : g.demo ? 'demo' : hasKey() && g.cameraMode ? 'claude' : 'off';
     this.director = new Director({ camera: g.camera, mode });
     this._wireDirector();
+    this.director.start();
 
     g.ui.setHudMode('live');
     g.ui.setScore(this.score);
@@ -132,6 +133,8 @@ export class LiveAct {
   // ------------------------------------------------------------------
   /** Queue a power-up summon from a living object (or Pip himself if src is null). */
   summon(pu, src) {
+    // Never grant the same power-up twice in one session.
+    if (this.g.collection.some(p => p.name === pu.name && p.source_label === pu.source_label) || this.summonQueue.some(j => j.pu.name === pu.name)) return;
     this.summonQueue.push({ pu: { ...pu }, src });
     if (!this.summoning) this._nextSummon();
   }

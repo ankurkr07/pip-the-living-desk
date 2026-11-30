@@ -51,8 +51,10 @@ export class Director {
     this.inFlight = false;
     // callbacks set by the live act
     this.onPowerup = null; this.onPipSays = null; this.onNarrate = null; this.onGoal = null; this.onNewObject = null;
-    if (mode === 'demo') this._loadDemo();
   }
+
+  /** Call after wiring callbacks so new-object hooks (memory, diary, greetings) fire. */
+  start() { if (this.mode === 'demo' && !this.objects.size) this._loadDemo(); }
 
   get active() { return this.mode === 'demo' || (this.mode === 'claude' && hasKey()); }
 
