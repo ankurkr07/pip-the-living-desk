@@ -18,6 +18,8 @@ import { Voice } from './voice.js';
 import { hasKey, onApiActivity } from './api.js';
 import { DEMO_WORLD } from './demo-data.js';
 import { Diary } from './diary.js';
+import { DEMO_POWERUPS, DEMO_WILDCARD } from './demo-data.js';
+import { compileWildcard } from './powerups/wildcard.js';
 import { ObjectSpotter } from './live/vision.js';
 
 export const MODES = Object.freeze({ MENU: 'MENU', LIVE: 'LIVE', SHRINKING: 'SHRINKING', DUNGEON: 'DUNGEON', UNSHRINKING: 'UNSHRINKING', WIN: 'WIN' });
@@ -83,6 +85,28 @@ populateCameras();
 g.hands.init().then(() => g.ui.menuStatus(g.hands.status === 'ready' ? 'Hand magic ready. Pip is waiting.' : 'Hand tracking unavailable — demo and mouse modes still work.'));
 $('start-btn').onclick = () => start('camera');
 $('demo-btn').onclick = () => start('demo');
+
+// Jump straight into the 3D table (demo desk, with 3 starter power-ups in the inventory).
+$('table-btn').onclick = async () => {
+  await start('demo');
+  const chai = { ...DEMO_POWERUPS.chai };
+  try { chai.compiled = compileWildcard(DEMO_WILDCARD); } catch { chai.effect = 'balloon'; }
+  g.collection = [DEMO_POWERUPS.stapler, chai, DEMO_POWERUPS.wallet].map(p => ({ ...p }));
+  g.onShrink();
+};
+// During the live act: shrink whatever desk is in view (real camera or demo) into 3D right now.
+$('shrink-btn').onclick = () => { if (g.mode === MODES.LIVE) g.onShrink(); };
+
+// On-screen move pad for the 3D table (mouse/touch): holds the same keys as the keyboard.
+for (const b of document.querySelectorAll('#movepad .mp')) {
+  const code = b.dataset.key;
+  const down = e => { e.preventDefault(); e.stopPropagation(); g.keysDown.add(code); g.pressed.add(code); b.classList.add('on'); };
+  const up = () => { if (g.keysDown.has(code)) g.released.add(code); g.keysDown.delete(code); b.classList.remove('on'); };
+  b.addEventListener('pointerdown', down);
+  b.addEventListener('pointerup', up);
+  b.addEventListener('pointerleave', up);
+  b.addEventListener('pointercancel', up);
+}
 $('mouse-btn').onclick = () => start('mouse');
 $('mute-btn').onclick = () => { audio.setMuted(!audio.muted); g.ui.setMute(audio.muted); };
 g.ui.setMute(audio.muted);
@@ -226,7 +250,7 @@ addEventListener('keyup', e => {
   if (e.code === 'ArrowRight') g.keys.right = false;
 });
 addEventListener('blur', () => { g.keysDown.clear(); held.clear(); g.keys.left = g.keys.right = false; });
-addEventListener('pointerdown', e => { if (e.target?.closest?.('button,input,select,#stats,#menu,#diary')) return; g.mouse.down = true; if (g.mode === MODES.SHRINKING) dungeon.skip(); });
+addEventListener('pointerdown', e => { if (e.target?.closest?.('button,input,select,#stats,#menu,#diary,#movepad')) return; g.mouse.down = true; if (g.mode === MODES.SHRINKING) dungeon.skip(); });
 addEventListener('pointerup', () => { g.mouse.down = false; });
 addEventListener('pointermove', e => { if (g.mouse.down && dungeon.phase === 'play') { g.mouse.dx += e.movementX || 0; g.mouse.dy += e.movementY || 0; } });
 addEventListener('contextmenu', e => { if (g.mode === MODES.DUNGEON) e.preventDefault(); });

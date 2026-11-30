@@ -53,6 +53,18 @@
     <div id="ticker"><span class="ticker-tag">NARRATOR</span><span id="ticker-text"></span></div>
     <div id="collection"></div>
     <div id="inventory" class="hidden"></div>
+    <button id="shrink-btn" class="hud-btn">🔽 SHRINK TO 3D</button>
+    <div id="movepad" class="hidden">
+      <button data-key="KeyW" class="mp up">▲</button>
+      <button data-key="KeyA" class="mp left">◀</button>
+      <button data-key="KeyS" class="mp down">▼</button>
+      <button data-key="KeyD" class="mp right">▶</button>
+      <button data-key="Space" class="mp jump">JUMP</button>
+      <button data-key="ShiftLeft" class="mp dash">DASH</button>
+      <button data-key="KeyE" class="mp act">E</button>
+      <button data-key="KeyQ" class="mp camq">⟲</button>
+      <button data-key="KeyZ" class="mp camz">⟳</button>
+    </div>
     <div id="reality" class="hidden">
       <video id="reality-video" playsinline muted></video>
       <canvas id="reality-canvas"></canvas>
@@ -90,6 +102,7 @@
       </label>
       <div class="btns">
         <button id="start-btn" class="primary">START WITH CAMERA</button>
+        <button id="table-btn" class="primary table">🎲 3D TABLE NOW</button>
         <button id="demo-btn">Demo desk</button>
         <button id="mouse-btn">Mouse only</button>
       </div>
